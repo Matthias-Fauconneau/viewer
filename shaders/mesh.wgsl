@@ -15,6 +15,7 @@ struct Uniforms {
     attenuation_params: vec4<f32>,
     iridescence_params: vec4<f32>,
     lighting_params: vec4<f32>,
+    clip_plane: vec4<f32>,
     flags: vec4<u32>,
 };
 
@@ -166,6 +167,9 @@ fn compute_shadow(world_pos: vec3<f32>, n: vec3<f32>, light_dir: vec3<f32>) -> f
 
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> @location(0) vec4<f32> {
+    if (dot(u.clip_plane.xyz, u.clip_plane.xyz) > 0.5 && dot(in.world_pos, u.clip_plane.xyz) < u.clip_plane.w) {
+        discard;
+    }
     let mode = u.flags.x;
     let alpha_mode = u.flags.y;
     let tex_flags = u.flags.z;

@@ -140,7 +140,8 @@ pub enum RenderMode {
     Depth,
     /// Camera/view-space surface normals (R=+X right, G=+Y up, B=+Z toward camera).
     ViewNormals,
-    /// Triangle winding check: front-facing triangles in shaded green, back-facing in magenta.
+    /// Triangle winding / backface check: front-facing triangles in shaded green, back-facing in magenta (alias: backfaces).
+    #[value(alias = "backfaces")]
     Winding,
 }
 
@@ -215,6 +216,8 @@ pub struct CliOptions {
     pub view_control: ViewControl,
     pub mode: RenderMode,
     pub wireframe: bool,
+    pub open_edges: bool,
+    pub clip_plane: Option<[f32; 4]>,
     pub sheet: bool,
     pub ortho: bool,
     pub fov: Option<f32>,
@@ -356,6 +359,14 @@ struct CliArgs {
     /// Render the model as a wireframe (press W in interactive mode to toggle).
     #[arg(long)]
     wireframe: bool,
+
+    /// Highlight open boundary edges (edges belonging to only one triangle) in cyan.
+    #[arg(long = "open-edges")]
+    open_edges: bool,
+
+    /// Axis-aligned clipping plane in viewer Z-up coordinates as AXIS=VALUE (e.g. z=1.608 keeps z >= 1.608; -z=1.608 keeps z <= 1.608).
+    #[arg(long = "clip", value_name = "AXIS=VALUE", allow_hyphen_values = true, value_parser = parse_clip_plane)]
+    clip: Option<[f32; 4]>,
 
     /// Composite multiple --output passes into a single contact-sheet PNG instead of separate files.
     #[arg(long, requires = "outputs")]
@@ -528,6 +539,8 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<CliOptions, Cli
         view_control: parsed.view_control,
         mode: modes[0],
         wireframe: parsed.wireframe,
+        open_edges: parsed.open_edges,
+        clip_plane: parsed.clip,
         sheet: parsed.sheet,
         ortho,
         fov: parsed.fov,
@@ -858,6 +871,28 @@ fn parse_size_dimension(value: &str) -> Option<u32> {
 
 fn parse_scale(value: &str) -> Result<f32, String> {
     parse_positive_f32(value, "scale")
+}
+
+fn parse_clip_plane(value: &str) -> Result<[f32; 4], String> {
+    let (axis_raw, offset_raw) = value
+        .split_once('=')
+        .ok_or_else(|| format!("invalid clip plane '{value}', expected AXIS=VALUE (e.g. y=1.608 or -y=1.608)"))?;
+    let axis = axis_raw.trim().to_ascii_lowercase();
+    let offset = offset_raw
+        .trim()
+        .parse::<f32>()
+        .map_err(|_| format!("invalid clip offset '{offset_raw}' in '{value}'"))?;
+    // Viewer CLI uses Z-up world coordinates directly (matching --target and USD).
+    let (normal, signed_offset) = match axis.as_str() {
+        "x" | "+x" => ([1.0, 0.0, 0.0], offset),
+        "-x" => ([-1.0, 0.0, 0.0], -offset),
+        "y" | "+y" => ([0.0, 1.0, 0.0], offset),
+        "-y" => ([0.0, -1.0, 0.0], -offset),
+        "z" | "+z" => ([0.0, 0.0, 1.0], offset),
+        "-z" => ([0.0, 0.0, -1.0], -offset),
+        _ => return Err(format!("invalid clip axis '{axis_raw}', expected x, y, z (optionally prefixed with -)")),
+    };
+    Ok([normal[0], normal[1], normal[2], signed_offset])
 }
 
 fn parse_zoom(value: &str) -> Result<f32, String> {

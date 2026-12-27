@@ -156,6 +156,7 @@ struct MeshUniforms {
     attenuation_params: [f32; 4],
     iridescence_params: [f32; 4],
     lighting_params: [f32; 4],
+    clip_plane: [f32; 4],
     flags: [u32; 4],
 }
 
@@ -523,6 +524,7 @@ impl VulkanRenderer {
         world_y_scale: f32,
         selected_parts: &[usize],
         wireframe: bool,
+        clip_plane: Option<[f32; 4]>,
         helper_lines: &[LineVertex],
     ) -> Result<(), Box<dyn std::error::Error>> {
         let bounds = self.model_data.bounds.unwrap_or(crate::model::ModelBounds {
@@ -660,6 +662,7 @@ impl VulkanRenderer {
                     world_y_scale,
                     selected_parts.contains(&self.primitives[prim_idx].submesh_index),
                     alpha_to_coverage,
+                    clip_plane.unwrap_or([0.0; 4]),
                 )?;
             }
         }
@@ -802,6 +805,7 @@ impl VulkanRenderer {
         world_y_scale: f32,
         selected: bool,
         alpha_to_coverage: bool,
+        clip_plane: [f32; 4],
     ) -> Result<(), Box<dyn std::error::Error>> {
         let prim = &self.primitives[prim_idx];
         let mat = &self.model_data.materials[prim.material_index];
@@ -899,6 +903,7 @@ impl VulkanRenderer {
                 0.0,
                 0.0,
             ],
+            clip_plane,
             flags: [mode_id, alpha_mode_id, tex_flags, u32::from(selected)],
         };
         let ubo = Buffer::from_data(
@@ -1098,6 +1103,7 @@ impl VulkanRenderer {
         world_y_scale: f32,
         selected_parts: &[usize],
         wireframe: bool,
+        clip_plane: Option<[f32; 4]>,
         helper_lines: &[LineVertex],
     ) -> Result<CapturedImage, Box<dyn std::error::Error>> {
         let vk_format = camera::target_format(mode);
@@ -1165,6 +1171,7 @@ impl VulkanRenderer {
             world_y_scale,
             selected_parts,
             wireframe,
+            clip_plane,
             helper_lines,
         )?;
         commands.copy_image_to_buffer(CopyImageToBufferInfo::new(

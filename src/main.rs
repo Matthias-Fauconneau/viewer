@@ -116,6 +116,7 @@ impl Widget for ViewerWidget {
             world_y_scale,
             &self.state.selected_parts,
             self.state.wireframe,
+            self.state.options.clip_plane,
             &helper_lines,
         )?;
         Ok(())

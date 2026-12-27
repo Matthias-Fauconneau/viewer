@@ -72,6 +72,8 @@ pub struct RenderOptions {
     pub lighting: crate::lighting::LightingSettings,
     pub mode: RenderMode,
     pub wireframe: bool,
+    pub open_edges: bool,
+    pub clip_plane: Option<[f32; 4]>,
     pub ortho: bool,
     pub ortho_grid: bool,
     pub fov: Option<f32>,
@@ -86,6 +88,50 @@ pub struct RenderOptions {
 #[derive(Debug, Clone)]
 pub struct RenderOutput {
     pub image: CapturedImage,
+}
+
+fn build_open_edge_lines(model: &model::LoadedModel) -> Vec<crate::renderer::LineVertex> {
+    use std::collections::HashMap;
+    let quant = |p: [f32; 3]| -> [i64; 3] {
+        [
+            (p[0] as f64 * 1e5).round() as i64,
+            (p[1] as f64 * 1e5).round() as i64,
+            (p[2] as f64 * 1e5).round() as i64,
+        ]
+    };
+    let cyan = [0.0f32, 1.0, 1.0, 1.0];
+    let mut lines = Vec::new();
+    for prim in &model.primitives {
+        let mut edges: HashMap<([i64; 3], [i64; 3]), (usize, [f32; 3], [f32; 3])> = HashMap::new();
+        for tri in prim.indices.chunks_exact(3) {
+            let (i0, i1, i2) = (tri[0] as usize, tri[1] as usize, tri[2] as usize);
+            if i0 >= prim.positions.len() || i1 >= prim.positions.len() || i2 >= prim.positions.len() {
+                continue;
+            }
+            let p0 = prim.transform.transform_point3(Vec3::from_array(prim.positions[i0])).to_array();
+            let p1 = prim.transform.transform_point3(Vec3::from_array(prim.positions[i1])).to_array();
+            let p2 = prim.transform.transform_point3(Vec3::from_array(prim.positions[i2])).to_array();
+            for (a, b) in [(p0, p1), (p1, p2), (p2, p0)] {
+                let qa = quant(a);
+                let qb = quant(b);
+                if qa == qb {
+                    continue;
+                }
+                let key = if qa <= qb { (qa, qb) } else { (qb, qa) };
+                edges
+                    .entry(key)
+                    .and_modify(|entry| entry.0 += 1)
+                    .or_insert((1, a, b));
+            }
+        }
+        for (count, a, b) in edges.into_values() {
+            if count == 1 {
+                lines.push(crate::renderer::LineVertex { position: a, color: cyan });
+                lines.push(crate::renderer::LineVertex { position: b, color: cyan });
+            }
+        }
+    }
+    lines
 }
 
 /// Stateful offscreen Vulkan renderer that keeps a model uploaded on the GPU
@@ -220,6 +266,11 @@ impl HeadlessRenderer {
         let view_proj = projection.matrix(aspect) * view_mat;
         let msaa = camera::effective_msaa(options.mode, options.msaa);
 
+        let open_edge_lines = if options.open_edges {
+            build_open_edge_lines(self.renderer.model())
+        } else {
+            Vec::new()
+        };
         let mut image = self.renderer.render_offscreen(
             &self.context,
             width,
@@ -236,7 +287,8 @@ impl HeadlessRenderer {
             world_y_scale,
             &selected_parts,
             options.wireframe,
-            &[],
+            options.clip_plane,
+            &open_edge_lines,
         )?;
 
         if options.ortho && options.ortho_grid && image.format == CaptureFormat::Rgba8UnormSrgb {
@@ -332,6 +384,8 @@ pub fn run_headless_on(
             lighting: options.lighting,
             mode: pass.mode,
             wireframe: options.wireframe,
+            open_edges: options.open_edges,
+            clip_plane: options.clip_plane,
             ortho: options.ortho,
             ortho_grid: options.ortho_grid,
             fov: options.fov,
