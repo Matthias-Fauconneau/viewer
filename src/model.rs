@@ -182,15 +182,36 @@ impl From<&CliOptions> for LoadOptions {
 }
 
 pub fn load_model(path: &Path, options: &LoadOptions) -> Result<LoadedModel, String> {
-    if path
+    if crate::usd::is_usd_path(path) {
+        return crate::usd::load_usd_model(path, options);
+    }
+    let mut model = if path
         .extension()
         .is_some_and(|ext| ext.eq_ignore_ascii_case("ulam"))
     {
-        return load_ulam_scene(path, options);
+        load_ulam_scene(path, options)?
+    } else {
+        let raw = fs::read(path).map_err(|e| format!("failed to read {}: {e}", path.display()))?;
+        let patched = texture_ext::patch_gltf_bytes(path, raw);
+        load_model_from_bytes(path, &patched, options)?
+    };
+    convert_model_y_up_to_z_up(&mut model);
+    Ok(model)
+}
+
+/// Converts a Y-up (`+Y` up, `+Z` forward) model into the viewer's native Z-up
+/// coordinate frame (`+Z` up, `-Y` forward).
+fn convert_model_y_up_to_z_up(model: &mut LoadedModel) {
+    let y_to_z = Mat4::from_rotation_x(std::f32::consts::FRAC_PI_2);
+    for prim in &mut model.primitives {
+        prim.transform = y_to_z * prim.transform;
     }
-    let raw = fs::read(path).map_err(|e| format!("failed to read {}: {e}", path.display()))?;
-    let patched = texture_ext::patch_gltf_bytes(path, raw);
-    load_model_from_bytes(path, &patched, options)
+    for point in &mut model.points.0 {
+        *point = y_to_z.transform_point3(*point);
+    }
+    if let Some(bounds) = &mut model.bounds {
+        bounds.center = y_to_z.transform_point3(bounds.center);
+    }
 }
 
 #[cfg(feature = "ulam")]
@@ -327,7 +348,7 @@ fn load_ulam_scene(path: &Path, options: &LoadOptions) -> Result<LoadedModel, St
 #[cfg(not(feature = "ulam"))]
 fn load_ulam_scene(path: &Path, _options: &LoadOptions) -> Result<LoadedModel, String> {
     Err(format!(
-        "cannot load {}: .ulam scene support requires building glbviewer with `--features ulam`",
+        "cannot load {}: .ulam scene support requires building viewer with `--features ulam`",
         path.display()
     ))
 }
@@ -1520,7 +1541,7 @@ fn collect_primitives(
     }
 }
 
-fn compute_flat_normals(positions: &[[f32; 3]], indices: &[u32]) -> Vec<[f32; 3]> {
+pub(crate) fn compute_flat_normals(positions: &[[f32; 3]], indices: &[u32]) -> Vec<[f32; 3]> {
     let mut normals = vec![[0.0, 1.0, 0.0]; positions.len()];
     for tri in indices.chunks_exact(3) {
         let a = Vec3::from(positions[tri[0] as usize]);
@@ -1620,7 +1641,7 @@ fn measure_points(points: Vec<Vec3>) -> (Option<ModelBounds>, ModelPoints) {
     (bounds, ModelPoints(points))
 }
 
-fn measure_primitives(
+pub(crate) fn measure_primitives(
     primitives: &[LoadedPrimitive],
     selected_parts: &[usize],
 ) -> (Option<ModelBounds>, ModelPoints) {

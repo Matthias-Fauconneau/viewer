@@ -4,7 +4,7 @@ use std::f32::consts::FRAC_PI_2;
 
 use glam::{EulerRot, Quat, Vec2, Vec3};
 
-use glbviewer::{
+use viewer::{
     camera::{self, Projection, ScalingMode, Transform, Zoom},
     cli::{CliOptions, RenderMode, ViewControl},
     model::ModelBounds,
@@ -36,14 +36,14 @@ pub struct TurntableAngles {
 
 impl TurntableAngles {
     pub fn rotation(self) -> Quat {
-        Quat::from_rotation_y(self.yaw) * Quat::from_rotation_x(-self.pitch)
+        Quat::from_rotation_z(self.yaw) * Quat::from_rotation_x(FRAC_PI_2 - self.pitch)
     }
 
     pub fn from_rotation(rotation: Quat) -> Self {
-        let (yaw, neg_pitch, _) = rotation.to_euler(EulerRot::YXZ);
+        let (yaw, alpha, _) = rotation.to_euler(EulerRot::ZXY);
         Self {
             yaw,
-            pitch: (-neg_pitch).clamp(-FRAC_PI_2, FRAC_PI_2),
+            pitch: (FRAC_PI_2 - alpha).clamp(-FRAC_PI_2, FRAC_PI_2),
         }
     }
 }
@@ -293,7 +293,7 @@ mod tests {
     use std::f32::consts::FRAC_PI_4;
 
     use super::*;
-    use glbviewer::cli::{ModelPath, RenderSize, ViewAngle};
+    use viewer::cli::{ModelPath, RenderSize, ViewAngle};
 
     fn test_options() -> CliOptions {
         CliOptions {
@@ -307,7 +307,7 @@ mod tests {
             view: ViewAngle::default(),
             light: None,
             world_light: false,
-            lighting: glbviewer::lighting::LightingSettings::default(),
+            lighting: viewer::lighting::LightingSettings::default(),
             view_control: ViewControl::default(),
             mode: RenderMode::default(),
             wireframe: false,
@@ -510,7 +510,7 @@ mod tests {
         let mut args: Vec<std::ffi::OsString> =
             formatted.split_whitespace().map(Into::into).collect();
         args.push("examples/cube.gltf".into());
-        let parsed = glbviewer::cli::parse(args).expect("printed args should parse");
+        let parsed = viewer::cli::parse(args).expect("printed args should parse");
         assert!(parsed.target.is_some());
         assert!(parsed.zoom.is_some());
     }

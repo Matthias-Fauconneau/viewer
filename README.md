@@ -1,4 +1,4 @@
-# glbviewer
+# viewer
 
 A minimal desktop viewer for glTF 2.0 models (`.glb` and `.gltf`), built with
 [Bevy](https://bevyengine.org/) 0.20.
@@ -11,23 +11,23 @@ The model is centred and framed automatically, lit by a single shadow-casting
 ## Usage
 
 ```sh
-glbviewer path/to/model.glb
-glbviewer path/to/model.gltf
-glbviewer --view iso path/to/model.glb
-glbviewer --light -45,60 path/to/model.glb
-glbviewer --view-control orbital path/to/model.glb
-glbviewer --mode uv-grid path/to/model.glb
-glbviewer --mode normals path/to/model.glb
-glbviewer --mode albedo path/to/model.glb
-glbviewer --mode shadow path/to/model.glb
-glbviewer --ortho path/to/model.glb
-glbviewer --ortho --scale 1/6 path/to/model.glb
-glbviewer --output render.png path/to/model.glb
-glbviewer --output render.png --size 1600x900 --view 45,35 path/to/model.gltf
-glbviewer --output cube.png examples/cube.gltf
+viewer path/to/model.glb
+viewer path/to/model.gltf
+viewer --view iso path/to/model.glb
+viewer --light -45,60 path/to/model.glb
+viewer --view-control orbital path/to/model.glb
+viewer --mode uv-grid path/to/model.glb
+viewer --mode normals path/to/model.glb
+viewer --mode albedo path/to/model.glb
+viewer --mode shadow path/to/model.glb
+viewer --ortho path/to/model.glb
+viewer --ortho --scale 1/6 path/to/model.glb
+viewer --output render.png path/to/model.glb
+viewer --output render.png --size 1600x900 --view 45,35 path/to/model.gltf
+viewer --output cube.png examples/cube.gltf
 ```
 
-Run `glbviewer --help` for the full list of options and rendering modes.
+Run `viewer --help` for the full list of options and rendering modes.
 
 Saved renders have a transparent background and never overwrite existing files.
 They are fitted tightly to the model (the projected model fills the requested
@@ -66,9 +66,9 @@ For custom `<yaw>,<pitch>` angles in degrees:
 - `pitch` tilts vertically (`0` = level, positive = looking down from above, negative = looking up from below).
 
 ```sh
-glbviewer --output iso.png --view iso path/to/model.glb
-glbviewer --output top.png --view top path/to/model.glb
-glbviewer --view -30,45 path/to/model.glb
+viewer --output iso.png --view iso path/to/model.glb
+viewer --output top.png --view top path/to/model.glb
+viewer --view -30,45 path/to/model.glb
 ```
 
 ### Controls
@@ -119,7 +119,7 @@ Then:
 # Run directly from the source tree
 cargo run --release -- path/to/model.glb
 
-# Or build the binary at target/release/glbviewer
+# Or build the binary at target/release/viewer
 cargo build --release
 ```
 
@@ -134,6 +134,6 @@ cargo install --path .
 ```
 
 This builds in release mode and copies the binary to `~/.cargo/bin`, which
-rustup adds to your `PATH`. Afterwards you can run `glbviewer` from any
+rustup adds to your `PATH`. Afterwards you can run `viewer` from any
 directory. Re-run the same command to install an updated version, and use
-`cargo uninstall glbviewer` to remove it.
+`cargo uninstall viewer` to remove it.

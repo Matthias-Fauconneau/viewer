@@ -6,7 +6,7 @@
 //! it multiple times with different views, lighting angles, and render modes:
 //!
 //! ```no_run
-//! use glbviewer::{HeadlessRenderer, LoadOptions, RenderMode, RenderOptions, ViewAngle};
+//! use viewer::{HeadlessRenderer, LoadOptions, RenderMode, RenderOptions, ViewAngle};
 //!
 //! let mut renderer = HeadlessRenderer::load("model.glb", &LoadOptions::default())?;
 //! let front = renderer.render(&RenderOptions {
@@ -30,6 +30,7 @@ pub mod model;
 pub mod render;
 pub mod renderer;
 pub mod texture_ext;
+pub mod usd;
 pub mod uv_grid;
 
 pub use cli::{

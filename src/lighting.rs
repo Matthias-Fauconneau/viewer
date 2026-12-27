@@ -95,16 +95,22 @@ pub fn sun_transform_for_camera(
     camera_rotation: Quat,
     world_light: bool,
 ) -> Transform {
-    let local_rotation = if let Some(light) = light {
-        light.rotation()
-    } else {
-        Transform::from_xyz(2.0, 4.0, 3.0)
-            .looking_at(Vec3::ZERO, Vec3::Y)
-            .rotation
-    };
     let rotation = if world_light {
-        local_rotation
+        if let Some(light) = light {
+            light.world_rotation()
+        } else {
+            Transform::from_xyz(2.0, -3.0, 4.0)
+                .looking_at(Vec3::ZERO, Vec3::Z)
+                .rotation
+        }
     } else {
+        let local_rotation = if let Some(light) = light {
+            light.rotation()
+        } else {
+            Transform::from_xyz(2.0, 4.0, 3.0)
+                .looking_at(Vec3::ZERO, Vec3::Y)
+                .rotation
+        };
         camera_rotation * local_rotation
     };
     Transform::from_rotation(rotation)
@@ -153,6 +159,7 @@ pub fn sun_view_proj_for_camera(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::cli::ViewAngle;
 
     #[test]
     fn spawn_sun_uses_light_option_in_world_space() {
@@ -161,15 +168,15 @@ mod tests {
             pitch_deg: 0.0,
         };
         let transform = sun_transform(Some(light));
-        // Front light (0, 0) shines from +Z toward -Z in world space.
-        assert!(transform.forward().abs_diff_eq(Vec3::NEG_Z, 1e-5));
+        // Front light (0, 0) shines from -Y toward +Y in Z-up world space.
+        assert!(transform.forward().abs_diff_eq(Vec3::Y, 1e-5));
     }
 
     #[test]
     fn spawn_sun_defaults_to_world_space_without_light_option() {
         let transform = sun_transform(None);
-        let expected = Transform::from_xyz(2.0, 4.0, 3.0)
-            .looking_at(Vec3::ZERO, Vec3::Y)
+        let expected = Transform::from_xyz(2.0, -3.0, 4.0)
+            .looking_at(Vec3::ZERO, Vec3::Z)
             .forward();
         assert!(transform.forward().abs_diff_eq(expected, 1e-5));
     }
@@ -180,15 +187,20 @@ mod tests {
             yaw_deg: 0.0,
             pitch_deg: 0.0,
         };
-        let right_camera = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
+        let right_camera = ViewAngle {
+            yaw_deg: 90.0,
+            pitch_deg: 0.0,
+            roll_deg: 0.0,
+        }
+        .camera_rotation();
 
         // View-relative (world_light = false): front light (0,0) shines from camera (+X) toward -X.
         let view_relative = sun_direction_for_camera(Some(light), right_camera, false);
         assert!(view_relative.abs_diff_eq(Vec3::NEG_X, 1e-5));
 
-        // World-space (world_light = true): front light (0,0) still shines from +Z toward -Z.
+        // World-space (world_light = true): front light (0,0) still shines from -Y toward +Y.
         let world_space = sun_direction_for_camera(Some(light), right_camera, true);
-        assert!(world_space.abs_diff_eq(Vec3::NEG_Z, 1e-5));
+        assert!(world_space.abs_diff_eq(Vec3::Y, 1e-5));
     }
 
     #[test]

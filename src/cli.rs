@@ -49,12 +49,13 @@ impl Default for RenderSize {
     }
 }
 
-/// Initial camera/view orientation, expressed as yaw, pitch, and optional roll angles in degrees.
+/// Initial camera/view orientation, expressed as yaw, pitch, and optional roll angles in degrees
+/// using USD Z-up world coordinates (`+Z` up, front camera at `-Y` looking toward `+Y`).
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct ViewAngle {
-    /// Horizontal orbit angle in degrees (`0` = front/+Z, `90` = right/+X, `-90` = left/-X, `180` = back/-Z).
+    /// Horizontal orbit angle in degrees (`0` = front/-Y, `90` = right/+X, `-90` = left/-X, `180` = back/+Y).
     pub yaw_deg: f32,
-    /// Vertical elevation angle in degrees (`0` = level, `90` = top/+Y, `-90` = bottom/-Y).
+    /// Vertical elevation angle in degrees (`0` = level, `90` = top/+Z, `-90` = bottom/-Z).
     pub pitch_deg: f32,
     /// Camera roll angle around the viewing axis in degrees (`0` = level horizon).
     pub roll_deg: f32,
@@ -76,10 +77,10 @@ impl ViewAngle {
     };
 
     /// Rotation applied to the orbiting camera around the origin so it views
-    /// the model from this direction.
+    /// the model from this direction in Z-up world space.
     pub fn camera_rotation(self) -> Quat {
-        Quat::from_rotation_y(self.yaw_deg.to_radians())
-            * Quat::from_rotation_x(-self.pitch_deg.to_radians())
+        Quat::from_rotation_z(self.yaw_deg.to_radians())
+            * Quat::from_rotation_x(std::f32::consts::FRAC_PI_2 - self.pitch_deg.to_radians())
             * Quat::from_rotation_z(self.roll_deg.to_radians())
     }
 }
@@ -89,17 +90,23 @@ impl ViewAngle {
 /// Relative to the active camera view by default, or scene space with `--world-light`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct LightAngle {
-    /// Horizontal angle in degrees (`0` = front/+Z, `90` = right/+X, `-90` = left/-X, `180` = back/-Z).
+    /// Horizontal angle in degrees (`0` = front, `90` = right, `-90` = left, `180` = back).
     pub yaw_deg: f32,
-    /// Vertical elevation angle in degrees (`0` = level, `90` = top/+Y, `-90` = bottom/-Y).
+    /// Vertical elevation angle in degrees (`0` = level, `90` = top, `-90` = bottom).
     pub pitch_deg: f32,
 }
 
 impl LightAngle {
-    /// Rotation for a directional light shining from this angle toward the origin.
+    /// Camera-local rotation for a directional light shining from this angle toward the origin.
     pub fn rotation(self) -> Quat {
         Quat::from_rotation_y(self.yaw_deg.to_radians())
             * Quat::from_rotation_x(-self.pitch_deg.to_radians())
+    }
+
+    /// World-space (Z-up) rotation for a directional light shining from this angle toward the origin.
+    pub fn world_rotation(self) -> Quat {
+        Quat::from_rotation_z(self.yaw_deg.to_radians())
+            * Quat::from_rotation_x(std::f32::consts::FRAC_PI_2 - self.pitch_deg.to_radians())
     }
 }
 
@@ -277,9 +284,9 @@ impl std::error::Error for CliError {}
 
 #[derive(Parser, Debug)]
 #[command(
-    name = "glbviewer",
+    name = "viewer",
     version,
-    about = "A minimal desktop viewer for glTF 2.0 (.glb/.gltf) models",
+    about = "A minimal desktop viewer for glTF 2.0 (.glb/.gltf) and OpenUSD (.usd/.usda/.usdc/.usdz) models",
     after_long_help = "Saved renders have a transparent background whose hidden RGB values are set to a colour chosen per render to contrast with the model, are fitted tightly to the model and trimmed of empty borders, and never overwrite existing files.\n\
         With --output, --view, --light, and --mode may be repeated to render the Cartesian\n\
         product of all (view, light, mode) passes. When --view and --output are repeated the\n\
@@ -292,7 +299,7 @@ impl std::error::Error for CliError {}
         --mode shadow outputs directional sun shadow-map visibility without diffuse shading."
 )]
 struct CliArgs {
-    /// Path to the .glb or .gltf model file.
+    /// Path to the .glb, .gltf, .usd, .usda, .usdc, .usdz, or .ulam model file.
     #[arg(value_name = "MODEL")]
     model: PathBuf,
 
@@ -442,7 +449,7 @@ struct CliArgs {
 
 /// Parses arguments (excluding the program name) and validates the model path.
 pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<CliOptions, CliError> {
-    let parsed = CliArgs::try_parse_from(std::iter::once(OsString::from("glbviewer")).chain(args))
+    let parsed = CliArgs::try_parse_from(std::iter::once(OsString::from("viewer")).chain(args))
         .map_err(CliError::Clap)?;
 
     let has_explicit_view = !parsed.view.is_empty();
@@ -1307,16 +1314,18 @@ mod tests {
 
     #[test]
     fn view_camera_rotation_places_camera_in_expected_direction() {
+        // Front view (yaw 0°, pitch 0°): camera sits on -Y looking toward +Y with +Z up.
         let front = ViewAngle::default().camera_rotation();
-        assert!(front.abs_diff_eq(Quat::IDENTITY, 1e-6));
+        assert!((front * Vec3::Z).abs_diff_eq(Vec3::NEG_Y, 1e-5));
+        assert!((front * Vec3::Y).abs_diff_eq(Vec3::Z, 1e-5));
 
         // Right view (yaw +90°): camera sits on +X looking toward the origin.
         let right = parse_view("right").unwrap().camera_rotation();
         assert!((right * Vec3::Z).abs_diff_eq(Vec3::X, 1e-5));
 
-        // Top view (pitch +90°): camera sits on +Y looking down toward the origin.
+        // Top view (pitch +90°): camera sits on +Z looking down toward the origin.
         let top = parse_view("top").unwrap().camera_rotation();
-        assert!((top * Vec3::Z).abs_diff_eq(Vec3::Y, 1e-5));
+        assert!((top * Vec3::Z).abs_diff_eq(Vec3::Z, 1e-5));
     }
 
     #[test]
@@ -1418,17 +1427,24 @@ mod tests {
 
     #[test]
     fn light_rotation_shines_from_expected_direction() {
-        // Front (0, 0): shines from +Z toward -Z.
+        // Camera-local light rotation:
+        // Front (0, 0): shines from +Z toward -Z in camera space.
         let front = parse_light("0,0").unwrap().rotation() * Vec3::NEG_Z;
         assert!(front.abs_diff_eq(Vec3::NEG_Z, 1e-5));
 
-        // Right (90, 0): shines from +X toward -X.
+        // Right (90, 0): shines from +X toward -X in camera space.
         let right = parse_light("90,0").unwrap().rotation() * Vec3::NEG_Z;
         assert!(right.abs_diff_eq(Vec3::NEG_X, 1e-5));
 
-        // Top (0, 90): shines straight down from +Y toward -Y.
+        // Top (0, 90): shines straight down from +Y toward -Y in camera space.
         let top = parse_light("0,90").unwrap().rotation() * Vec3::NEG_Z;
         assert!(top.abs_diff_eq(Vec3::NEG_Y, 1e-5));
+
+        // World-space (Z-up) light rotation:
+        let world_front = parse_light("0,0").unwrap().world_rotation() * Vec3::NEG_Z;
+        assert!(world_front.abs_diff_eq(Vec3::Y, 1e-5));
+        let world_top = parse_light("0,90").unwrap().world_rotation() * Vec3::NEG_Z;
+        assert!(world_top.abs_diff_eq(Vec3::NEG_Z, 1e-5));
     }
 
     #[test]

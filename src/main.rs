@@ -1,4 +1,4 @@
-//! A minimal glTF/GLB viewer: `glbviewer <path/to/model.glb>`.
+//! A minimal glTF/GLB and OpenUSD viewer: `viewer <path/to/model>`.
 
 use std::{
     path::PathBuf,
@@ -16,7 +16,7 @@ use ui::{
 mod controls;
 
 use controls::ViewerState;
-use glbviewer::{
+use viewer::{
     camera, cli, metadata,
     model::{self, LoadOptions},
     render,
@@ -272,7 +272,7 @@ fn run_worker() -> ExitCode {
     let stdin = std::io::stdin();
     let stdout = std::io::stdout();
     let mut out = stdout.lock();
-    let mut renderer: Option<glbviewer::render::HeadlessRenderer> = None;
+    let mut renderer: Option<viewer::render::HeadlessRenderer> = None;
 
     for line in stdin.lock().lines() {
         let line = match line {
@@ -316,13 +316,13 @@ fn run_worker() -> ExitCode {
                         hr.reload(&model_path, &load_options)?;
                     }
                 } else {
-                    renderer = Some(glbviewer::render::HeadlessRenderer::load(
+                    renderer = Some(viewer::render::HeadlessRenderer::load(
                         &model_path,
                         &load_options,
                     )?);
                 }
                 if let Some(ref mut hr) = renderer {
-                    glbviewer::render::run_headless_on(hr, &options)?;
+                    viewer::render::run_headless_on(hr, &options)?;
                 }
                 count += 1;
             }
@@ -375,7 +375,7 @@ fn main() -> ExitCode {
     }
 
     let model_path = PathBuf::from(&options.model.dir).join(&options.model.file);
-    let title = format!("glbviewer - {}", options.model.file);
+    let title = format!("viewer - {}", options.model.file);
     let trigger = match ui::new_trigger() {
         Ok(fd) => fd,
         Err(err) => {

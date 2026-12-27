@@ -454,44 +454,44 @@ fn draw_ortho_grid_overlay(
     };
 
     let forward = view.camera_rotation() * Vec3::NEG_Z;
-    let use_z_horiz = forward.x.abs() >= forward.z.abs();
+    let use_y_horiz = forward.x.abs() >= forward.y.abs();
 
-    // Horizontal lines (world Y ticks).
-    for y in range_steps(min.y, max.y) {
-        let p0 = if use_z_horiz {
-            Vec3::new(bounds.center.x, y, min.z - pad)
+    // Horizontal lines (world Z ticks, since viewer is Z-up).
+    for z in range_steps(min.z, max.z) {
+        let p0 = if use_y_horiz {
+            Vec3::new(bounds.center.x, min.y - pad, z)
         } else {
-            Vec3::new(min.x - pad, y, bounds.center.z)
+            Vec3::new(min.x - pad, bounds.center.y, z)
         };
-        let p1 = if use_z_horiz {
-            Vec3::new(bounds.center.x, y, max.z + pad)
+        let p1 = if use_y_horiz {
+            Vec3::new(bounds.center.x, max.y + pad, z)
         } else {
-            Vec3::new(max.x + pad, y, bounds.center.z)
+            Vec3::new(max.x + pad, bounds.center.y, z)
         };
         let s0 = project(p0);
         let s1 = project(p1);
-        draw_line(image, s0, s1, y.abs() < 1e-4);
+        draw_line(image, s0, s1, z.abs() < 1e-4);
         let ly = s0.1.round() as i32 - 3;
         if ly >= 2 && ly + 8 < h {
-            draw_label(image, 4, ly, &format!("{y:.1}"));
+            draw_label(image, 4, ly, &format!("{z:.1}"));
         }
     }
 
-    // Vertical lines (world X or Z ticks depending on view orientation).
-    if use_z_horiz {
-        for z in range_steps(min.z, max.z) {
-            let s0 = project(Vec3::new(bounds.center.x, min.y - pad, z));
-            let s1 = project(Vec3::new(bounds.center.x, max.y + pad, z));
-            draw_line(image, s0, s1, z.abs() < 1e-4);
+    // Vertical lines (world X or Y ticks depending on view orientation).
+    if use_y_horiz {
+        for y in range_steps(min.y, max.y) {
+            let s0 = project(Vec3::new(bounds.center.x, y, min.z - pad));
+            let s1 = project(Vec3::new(bounds.center.x, y, max.z + pad));
+            draw_line(image, s0, s1, y.abs() < 1e-4);
             let lx = s0.0.round() as i32 - 12;
             if lx >= 32 && lx + 28 < w {
-                draw_label(image, lx, h - 11, &format!("{z:.1}"));
+                draw_label(image, lx, h - 11, &format!("{y:.1}"));
             }
         }
     } else {
         for x in range_steps(min.x, max.x) {
-            let s0 = project(Vec3::new(x, min.y - pad, bounds.center.z));
-            let s1 = project(Vec3::new(x, max.y + pad, bounds.center.z));
+            let s0 = project(Vec3::new(x, bounds.center.y, min.z - pad));
+            let s1 = project(Vec3::new(x, bounds.center.y, max.z + pad));
             draw_line(image, s0, s1, x.abs() < 1e-4);
             let lx = s0.0.round() as i32 - 12;
             if lx >= 32 && lx + 28 < w {
@@ -1067,7 +1067,7 @@ mod tests {
     fn temp_path(name: &str) -> PathBuf {
         let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
         std::env::temp_dir().join(format!(
-            "glbviewer-test-{name}-{}-{}.png",
+            "viewer-test-{name}-{}-{}.png",
             std::process::id(),
             now.as_nanos()
         ))

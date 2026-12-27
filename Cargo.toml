@@ -2,10 +2,10 @@
 members = ['.', 'crates/shaders']
 
 [package]
-name = 'glbviewer'
+name = 'viewer'
 version = '0.1.0'
 edition = '2024'
-description = 'A minimal desktop viewer for glTF 2.0 (.glb/.gltf) models'
+description = 'A minimal desktop viewer for glTF 2.0 (.glb/.gltf) and OpenUSD (.usd/.usda/.usdc/.usdz) models'
 license-file = 'LICENSE'
 
 [features]
@@ -23,6 +23,8 @@ image = { version = '*', default-features = false, features = ['png', 'jpeg', 'w
 ktx2 = '*'
 basis-universal = '*'
 notify = '*'
+openusd = '0.9'
+openusd-schemas = { version = '0.9', features = ['geom'] }
 percent-encoding = '*'
 serde_json = '*'
 ulam = { path = '..', default-features = false, features = ['scene'], optional = true }
@@ -32,4 +34,4 @@ vulkano-spirv = { git = 'https://github.com/Matthias-Fauconneau/vulkano-spirv' }
 zstd = '*'
 
 [build-dependencies]
-glbviewer-shaders = { path = 'crates/shaders' }
+viewer-shaders = { path = 'crates/shaders' }

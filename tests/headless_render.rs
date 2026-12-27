@@ -59,20 +59,20 @@ fn cube_example_has_a_complete_embedded_mesh_buffer() {
 fn renders_the_example_cube_to_a_transparent_png() {
     let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
     let output = std::env::temp_dir().join(format!(
-        "glbviewer-cube-{}-{}.png",
+        "viewer-cube-{}-{}.png",
         std::process::id(),
         now.as_nanos()
     ));
     let model = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/cube.gltf");
-    let result = Command::new(env!("CARGO_BIN_EXE_glbviewer"))
+    let result = Command::new(env!("CARGO_BIN_EXE_viewer"))
         .args(["--output", output.to_str().unwrap(), "--size", "320x240"])
         .arg(model)
         .output()
-        .expect("run glbviewer");
+        .expect("run viewer");
 
     assert!(
         result.status.success(),
-        "glbviewer exited with {}\nstdout:\n{}\nstderr:\n{}",
+        "viewer exited with {}\nstdout:\n{}\nstderr:\n{}",
         result.status,
         String::from_utf8_lossy(&result.stdout),
         String::from_utf8_lossy(&result.stderr)
@@ -109,12 +109,12 @@ fn renders_the_example_cube_to_a_transparent_png() {
 fn renders_the_example_cube_normals_to_16bit_png() {
     let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
     let output = std::env::temp_dir().join(format!(
-        "glbviewer-cube-normals-{}-{}.png",
+        "viewer-cube-normals-{}-{}.png",
         std::process::id(),
         now.as_nanos()
     ));
     let model = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/cube.gltf");
-    let result = Command::new(env!("CARGO_BIN_EXE_glbviewer"))
+    let result = Command::new(env!("CARGO_BIN_EXE_viewer"))
         .args([
             "--mode",
             "normals",
@@ -125,11 +125,11 @@ fn renders_the_example_cube_normals_to_16bit_png() {
         ])
         .arg(model)
         .output()
-        .expect("run glbviewer");
+        .expect("run viewer");
 
     assert!(
         result.status.success(),
-        "glbviewer exited with {}\nstdout:\n{}\nstderr:\n{}",
+        "viewer exited with {}\nstdout:\n{}\nstderr:\n{}",
         result.status,
         String::from_utf8_lossy(&result.stdout),
         String::from_utf8_lossy(&result.stderr)
@@ -183,12 +183,12 @@ fn renders_the_example_cube_normals_to_16bit_png() {
 fn renders_the_example_cube_albedo_to_transparent_png() {
     let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
     let output = std::env::temp_dir().join(format!(
-        "glbviewer-cube-albedo-{}-{}.png",
+        "viewer-cube-albedo-{}-{}.png",
         std::process::id(),
         now.as_nanos()
     ));
     let model = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/cube.gltf");
-    let result = Command::new(env!("CARGO_BIN_EXE_glbviewer"))
+    let result = Command::new(env!("CARGO_BIN_EXE_viewer"))
         .args([
             "--mode",
             "albedo",
@@ -199,11 +199,11 @@ fn renders_the_example_cube_albedo_to_transparent_png() {
         ])
         .arg(model)
         .output()
-        .expect("run glbviewer");
+        .expect("run viewer");
 
     assert!(
         result.status.success(),
-        "glbviewer exited with {}\nstdout:\n{}\nstderr:\n{}",
+        "viewer exited with {}\nstdout:\n{}\nstderr:\n{}",
         result.status,
         String::from_utf8_lossy(&result.stdout),
         String::from_utf8_lossy(&result.stderr)
@@ -246,12 +246,12 @@ fn renders_the_example_cube_albedo_to_transparent_png() {
 fn renders_the_example_cube_shadow_to_transparent_png() {
     let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
     let output = std::env::temp_dir().join(format!(
-        "glbviewer-cube-shadow-{}-{}.png",
+        "viewer-cube-shadow-{}-{}.png",
         std::process::id(),
         now.as_nanos()
     ));
     let model = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/cube.gltf");
-    let result = Command::new(env!("CARGO_BIN_EXE_glbviewer"))
+    let result = Command::new(env!("CARGO_BIN_EXE_viewer"))
         .args([
             "--mode",
             "shadow",
@@ -262,11 +262,11 @@ fn renders_the_example_cube_shadow_to_transparent_png() {
         ])
         .arg(model)
         .output()
-        .expect("run glbviewer");
+        .expect("run viewer");
 
     assert!(
         result.status.success(),
-        "glbviewer exited with {}\nstdout:\n{}\nstderr:\n{}",
+        "viewer exited with {}\nstdout:\n{}\nstderr:\n{}",
         result.status,
         String::from_utf8_lossy(&result.stdout),
         String::from_utf8_lossy(&result.stderr)
@@ -315,13 +315,13 @@ fn renders_the_example_cube_shadow_to_transparent_png() {
 fn renders_multiple_view_and_mode_passes() {
     let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
     let dir = std::env::temp_dir().join(format!(
-        "glbviewer-multipass-{}-{}",
+        "viewer-multipass-{}-{}",
         std::process::id(),
         now.as_nanos()
     ));
     let template = dir.join("{view}-{mode}.png");
     let model = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/cube.gltf");
-    let result = Command::new(env!("CARGO_BIN_EXE_glbviewer"))
+    let result = Command::new(env!("CARGO_BIN_EXE_viewer"))
         .args([
             "--view",
             "front",
@@ -338,11 +338,11 @@ fn renders_multiple_view_and_mode_passes() {
         ])
         .arg(model)
         .output()
-        .expect("run glbviewer");
+        .expect("run viewer");
 
     assert!(
         result.status.success(),
-        "glbviewer exited with {}\nstdout:\n{}\nstderr:\n{}",
+        "viewer exited with {}\nstdout:\n{}\nstderr:\n{}",
         result.status,
         String::from_utf8_lossy(&result.stdout),
         String::from_utf8_lossy(&result.stderr)
@@ -384,13 +384,13 @@ fn renders_multiple_view_and_mode_passes() {
 fn renders_multiple_light_passes() {
     let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
     let dir = std::env::temp_dir().join(format!(
-        "glbviewer-multilight-{}-{}",
+        "viewer-multilight-{}-{}",
         std::process::id(),
         now.as_nanos()
     ));
     let template = dir.join("{light}-{mode}.png");
     let model = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/cube.gltf");
-    let result = Command::new(env!("CARGO_BIN_EXE_glbviewer"))
+    let result = Command::new(env!("CARGO_BIN_EXE_viewer"))
         .args([
             "--light",
             "0,0",
@@ -405,11 +405,11 @@ fn renders_multiple_light_passes() {
         ])
         .arg(model)
         .output()
-        .expect("run glbviewer");
+        .expect("run viewer");
 
     assert!(
         result.status.success(),
-        "glbviewer exited with {}\nstdout:\n{}\nstderr:\n{}",
+        "viewer exited with {}\nstdout:\n{}\nstderr:\n{}",
         result.status,
         String::from_utf8_lossy(&result.stdout),
         String::from_utf8_lossy(&result.stderr)
@@ -436,17 +436,17 @@ fn renders_multiple_light_passes() {
 #[ignore = "requires a working GPU or software graphics adapter"]
 fn renders_at_default_size_tightly_fitted_and_trimmed() {
     let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
-    let output = std::env::temp_dir().join(format!("glbviewer-cube-default-{}-{}.png", std::process::id(), now.as_nanos()));
+    let output = std::env::temp_dir().join(format!("viewer-cube-default-{}-{}.png", std::process::id(), now.as_nanos()));
     let model = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/cube.gltf");
-    let result = Command::new(env!("CARGO_BIN_EXE_glbviewer"))
+    let result = Command::new(env!("CARGO_BIN_EXE_viewer"))
         .args(["--output", output.to_str().unwrap()])
         .arg(model)
         .output()
-        .expect("run glbviewer");
+        .expect("run viewer");
 
     assert!(
         result.status.success(),
-        "glbviewer exited with {}\nstdout:\n{}\nstderr:\n{}",
+        "viewer exited with {}\nstdout:\n{}\nstderr:\n{}",
         result.status,
         String::from_utf8_lossy(&result.stdout),
         String::from_utf8_lossy(&result.stderr)
@@ -470,12 +470,12 @@ fn renders_at_default_size_tightly_fitted_and_trimmed() {
 fn renders_the_example_cube_wireframe_without_solid_fill() {
     let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
     let output = std::env::temp_dir().join(format!(
-        "glbviewer-cube-wireframe-{}-{}.png",
+        "viewer-cube-wireframe-{}-{}.png",
         std::process::id(),
         now.as_nanos()
     ));
     let model = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/cube.gltf");
-    let result = Command::new(env!("CARGO_BIN_EXE_glbviewer"))
+    let result = Command::new(env!("CARGO_BIN_EXE_viewer"))
         .args([
             "--wireframe",
             "--output",
@@ -485,11 +485,11 @@ fn renders_the_example_cube_wireframe_without_solid_fill() {
         ])
         .arg(model)
         .output()
-        .expect("run glbviewer");
+        .expect("run viewer");
 
     assert!(
         result.status.success(),
-        "glbviewer exited with {}\nstdout:\n{}\nstderr:\n{}",
+        "viewer exited with {}\nstdout:\n{}\nstderr:\n{}",
         result.status,
         String::from_utf8_lossy(&result.stdout),
         String::from_utf8_lossy(&result.stderr)
@@ -513,7 +513,7 @@ fn renders_the_example_cube_wireframe_without_solid_fill() {
 #[test]
 fn library_loads_example_cube_model_once() {
     let model_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/cube.gltf");
-    let loaded = glbviewer::load_model(&model_path, &glbviewer::LoadOptions::default())
+    let loaded = viewer::load_model(&model_path, &viewer::LoadOptions::default())
         .expect("load cube.gltf via library API");
     assert_eq!(loaded.primitives.len(), 1);
     assert!(loaded.bounds.is_some());
@@ -524,35 +524,35 @@ fn library_loads_example_cube_model_once() {
 fn library_renders_multiple_times_while_loading_once() {
     let model_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/cube.gltf");
     let mut renderer =
-        glbviewer::HeadlessRenderer::load(&model_path, &glbviewer::LoadOptions::default())
+        viewer::HeadlessRenderer::load(&model_path, &viewer::LoadOptions::default())
             .expect("load model into HeadlessRenderer");
 
     let lit = renderer
-        .render(&glbviewer::RenderOptions {
-            size: glbviewer::RenderSize {
+        .render(&viewer::RenderOptions {
+            size: viewer::RenderSize {
                 width: 160,
                 height: 120,
             },
-            mode: glbviewer::RenderMode::Lit,
+            mode: viewer::RenderMode::Lit,
             ..Default::default()
         })
         .expect("render lit pass");
     assert_eq!(lit.image.width(), 160);
     assert_eq!(lit.image.height(), 120);
-    assert_eq!(lit.image.format, glbviewer::CaptureFormat::Rgba8UnormSrgb);
+    assert_eq!(lit.image.format, viewer::CaptureFormat::Rgba8UnormSrgb);
 
     let normals = renderer
-        .render(&glbviewer::RenderOptions {
-            size: glbviewer::RenderSize {
+        .render(&viewer::RenderOptions {
+            size: viewer::RenderSize {
                 width: 160,
                 height: 120,
             },
-            view: glbviewer::ViewAngle::ISOMETRIC,
-            mode: glbviewer::RenderMode::Normals,
+            view: viewer::ViewAngle::ISOMETRIC,
+            mode: viewer::RenderMode::Normals,
             ..Default::default()
         })
         .expect("render normals pass");
     assert_eq!(normals.image.width(), 160);
     assert_eq!(normals.image.height(), 120);
-    assert_eq!(normals.image.format, glbviewer::CaptureFormat::Rgba16Float);
+    assert_eq!(normals.image.format, viewer::CaptureFormat::Rgba16Float);
 }

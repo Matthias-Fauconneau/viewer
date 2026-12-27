@@ -7,12 +7,12 @@ use std::{
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
 
-    let shader_out_dir = Path::new(glbviewer_shaders::OUT_DIR);
+    let shader_out_dir = Path::new(viewer_shaders::OUT_DIR);
     println!("cargo:rustc-env=SHADER_OUT_DIR={}", shader_out_dir.display());
 
     let mut stems: Vec<String> = Vec::new();
     for entry in fs::read_dir(shader_out_dir)
-        .expect("glbviewer-shaders OUT_DIR exists (build-dependency built first)")
+        .expect("viewer-shaders OUT_DIR exists (build-dependency built first)")
         .flatten()
     {
         if let Some(stem) = entry
@@ -26,7 +26,7 @@ fn main() {
     stems.sort();
 
     let out_dir = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR is set by Cargo"));
-    let lib_path = out_dir.join("libglbviewer_shaders_spv.a");
+    let lib_path = out_dir.join("libviewer_shaders_spv.a");
     let mut obj_paths = Vec::with_capacity(stems.len());
     for stem in stems {
         println!(
@@ -48,6 +48,6 @@ fn main() {
             .expect("run ar to archive shader objects");
         assert!(status.success(), "ar failed to archive shader objects");
         println!("cargo:rustc-link-search=native={}", out_dir.display());
-        println!("cargo:rustc-link-lib=static=glbviewer_shaders_spv");
+        println!("cargo:rustc-link-lib=static=viewer_shaders_spv");
     }
 }
