@@ -324,7 +324,9 @@ mod tests {
             only_targets: Vec::new(),
             helpers: false,
             list_parts: false,
+            list_zones: false,
             list_joints: false,
+            list: false,
             poses: Vec::new(),
             passes: Vec::new(),
         }

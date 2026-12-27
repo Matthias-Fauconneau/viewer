@@ -365,7 +365,11 @@ fn main() -> ExitCode {
         }
     };
 
-    let save_render = !options.outputs.is_empty() || options.list_parts || options.list_joints;
+    let save_render = !options.outputs.is_empty()
+        || options.list_parts
+        || options.list_zones
+        || options.list_joints
+        || options.list;
     if save_render {
         if let Err(err) = render::run_headless(&options) {
             eprintln!("{err}");

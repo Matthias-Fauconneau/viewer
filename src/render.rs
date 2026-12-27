@@ -252,18 +252,27 @@ pub fn run_headless(options: &CliOptions) -> Result<(), Box<dyn std::error::Erro
     let load_options = LoadOptions::from(options);
     let loaded = model::load_model(&model_path, &load_options)?;
 
-    if options.list_parts {
+    let show_parts = options.list || options.list_parts;
+    let show_zones = options.list || options.list_zones;
+    let show_joints = options.list || options.list_joints;
+
+    if show_parts {
         if let Some(meta) = &loaded.metadata {
             metadata::print_metadata_summary(meta);
         } else {
             println!("No embedded ulam metadata found in this GLB.");
         }
-        if options.outputs.is_empty() {
-            return Ok(());
+    }
+
+    if show_zones {
+        if let Some(meta) = &loaded.metadata {
+            metadata::print_zones_summary(meta);
+        } else {
+            println!("No embedded ulam metadata found in this GLB.");
         }
     }
 
-    if options.list_joints {
+    if show_joints {
         if loaded.joints.is_empty() {
             println!("No skeleton joints found in this GLB.");
         } else {
@@ -276,9 +285,10 @@ pub fn run_headless(options: &CliOptions) -> Result<(), Box<dyn std::error::Erro
                 );
             }
         }
-        if options.outputs.is_empty() {
-            return Ok(());
-        }
+    }
+
+    if (show_parts || show_zones || show_joints) && options.outputs.is_empty() {
+        return Ok(());
     }
 
     let mut headless = HeadlessRenderer::from_loaded(loaded)?;

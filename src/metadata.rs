@@ -66,6 +66,8 @@ pub struct UlamMetadata {
     pub version: u64,
     pub inputs: Vec<String>,
     pub entry: String,
+    pub command_line: Option<String>,
+    pub args: Vec<String>,
     pub coordinate_system: Option<UlamCoordinateSystem>,
     pub bounds: UlamBounds,
     pub submesh_count: usize,
@@ -124,6 +126,19 @@ pub fn parse_ulam_metadata(node_name: Option<String>, raw_extras: &str) -> Optio
         .and_then(|v| v.as_str())
         .unwrap_or("main")
         .to_owned();
+    let command_line = ulam
+        .get("command_line")
+        .and_then(|v| v.as_str())
+        .map(str::to_owned);
+    let args = ulam
+        .get("args")
+        .and_then(|v| v.as_array())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|x| x.as_str().map(str::to_owned))
+                .collect()
+        })
+        .unwrap_or_default();
     let coordinate_system = ulam.get("coordinate_system").and_then(|cs| {
         Some(UlamCoordinateSystem {
             up: parse_vec3(cs.get("up")?)?,
@@ -270,6 +285,8 @@ pub fn parse_ulam_metadata(node_name: Option<String>, raw_extras: &str) -> Optio
         version,
         inputs,
         entry,
+        command_line,
+        args,
         coordinate_system,
         bounds,
         submesh_count,
@@ -356,6 +373,9 @@ pub fn print_metadata_summary(meta: &UlamMetadata) {
         meta.entry,
         meta.inputs.join(", ")
     );
+    if let Some(cmd) = &meta.command_line {
+        println!("  command_line: {cmd}");
+    }
     if !meta.parameters.is_empty() {
         let params: Vec<String> = meta
             .parameters
@@ -398,6 +418,28 @@ pub fn print_submesh_line(sm: &UlamSubmesh) {
     if !sm.zones.is_empty() {
         let znames: Vec<&str> = sm.zones.iter().map(|z| z.name.as_str()).collect();
         println!("        zones: {}", znames.join(", "));
+    }
+}
+
+pub fn print_zones_summary(meta: &UlamMetadata) {
+    let mut zone_entries: Vec<(&str, &str, usize, usize)> = Vec::new();
+    for sm in &meta.submeshes {
+        let part_name = sm.name.as_deref().unwrap_or("<unnamed>");
+        for zone in &sm.zones {
+            let tri_count: usize = zone.ranges.iter().map(|[s, e]| e.saturating_sub(*s)).sum();
+            zone_entries.push((zone.name.as_str(), part_name, zone.ranges.len(), tri_count));
+        }
+    }
+    if zone_entries.is_empty() {
+        println!("No zones found in this GLB.");
+        return;
+    }
+    println!("Zones ({}):", zone_entries.len());
+    for (zone_name, part_name, range_count, tri_count) in zone_entries {
+        println!(
+            "  {zone_name} (part: {part_name}, {tri_count} tris, {range_count} range{})",
+            if range_count == 1 { "" } else { "s" }
+        );
     }
 }
 
@@ -522,6 +564,8 @@ mod tests {
                 "version": 1,
                 "inputs": ["examples/lion.ulam"],
                 "entry": "main",
+                "command_line": "ulam examples/lion.ulam -o lion.glb --seed 47",
+                "args": ["ulam", "examples/lion.ulam", "-o", "lion.glb", "--seed", "47"],
                 "coordinate_system": { "up": [0, 1, 0], "forward": [0, 0, 1], "handedness": "right" },
                 "bounds": { "min": [-1, 0, -2], "max": [1, 2, 2], "center": [0, 1, 0], "size": [2, 2, 4] },
                 "stats": { "submeshes": 1, "vertices": 100, "triangles": 50 },
@@ -542,6 +586,11 @@ mod tests {
         let meta = parse_ulam_metadata(Some("lion".into()), raw).expect("should parse");
         assert_eq!(meta.node_name.as_deref(), Some("lion"));
         assert_eq!(meta.inputs, vec!["examples/lion.ulam"]);
+        assert_eq!(
+            meta.command_line.as_deref(),
+            Some("ulam examples/lion.ulam -o lion.glb --seed 47")
+        );
+        assert_eq!(meta.args.len(), 6);
         assert_eq!(meta.parameters[0].name, "seed");
         assert_eq!(meta.parameters[0].value, "47");
         assert_eq!(meta.submeshes.len(), 1);

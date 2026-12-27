@@ -231,7 +231,9 @@ pub struct CliOptions {
     pub ortho_grid: bool,
     pub helpers: bool,
     pub list_parts: bool,
+    pub list_zones: bool,
     pub list_joints: bool,
+    pub list: bool,
     pub poses: Vec<JointPose>,
     pub passes: Vec<RenderPass>,
 }
@@ -430,9 +432,17 @@ struct CliArgs {
     #[arg(long)]
     list_parts: bool,
 
+    /// Print embedded `extras.ulam` zone names, then exit.
+    #[arg(long)]
+    list_zones: bool,
+
     /// Print skeleton joint names and hierarchy, then exit.
     #[arg(long)]
     list_joints: bool,
+
+    /// Print all embedded metadata (parts, zones, and skeleton joints), then exit.
+    #[arg(long)]
+    list: bool,
 
     /// Rotate a named skeleton joint in degrees as JOINT=YAW,PITCH[,ROLL] (repeatable).
     #[arg(long = "pose", value_name = "JOINT=YAW,PITCH[,ROLL]", allow_hyphen_values = true, value_parser = parse_joint_pose)]
@@ -534,7 +544,9 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<CliOptions, Cli
         ortho_grid: parsed.ortho_grid,
         helpers: parsed.helpers,
         list_parts: parsed.list_parts,
+        list_zones: parsed.list_zones,
         list_joints: parsed.list_joints,
+        list: parsed.list,
         poses: parsed.pose,
         passes,
     })
