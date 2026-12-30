@@ -74,22 +74,29 @@ fn main() {
         let fingerprint = format!("{:016x}\n", iface_fingerprint(&spv_words));
         write_if_changed(&format!("{out_dir}/{stem}.iface"), fingerprint.as_bytes());
 
-        let spv_basename = format!("{stem}.spv");
         let obj_basename = format!("{stem}_spv.o");
         if !spv_unchanged || !Path::new(&format!("{out_dir}/{obj_basename}")).exists() {
-            let emulation = match env::var("CARGO_CFG_TARGET_ARCH").as_deref() {
-                Ok("x86_64") => "elf_x86_64",
-                Ok("aarch64") => "aarch64linux",
-                Ok("arm") => "armelf_linux_eabi",
-                Ok("riscv64") => "elf64lriscv",
-                Ok(other) => panic!("Unsupported target architecture for SPIR-V embedding: {other}"),
-                Err(e) => panic!("Missing CARGO_CFG_TARGET_ARCH: {e}"),
-            };
-            let status = Command::new("ld")
-                .current_dir(&out_dir)
-                .args(["-m", emulation, "-r", "-b", "binary", "-o", &obj_basename, &spv_basename])
+            let asm_path = format!("{out_dir}/{stem}_spv.S");
+            let spv_path = format!("{out_dir}/{stem}.spv").replace('\\', "\\\\");
+            let asm = format!(
+                ".section .rodata,\"a\"\n\
+                 .balign 4\n\
+                 .global _binary_{stem}_spv_start\n\
+                 .global _binary_{stem}_spv_end\n\
+                 _binary_{stem}_spv_start:\n\
+                 .incbin \"{spv_path}\"\n\
+                 _binary_{stem}_spv_end:\n"
+            );
+            fs::write(&asm_path, asm).unwrap();
+            let target = env::var("TARGET").unwrap_or_default();
+            let cc = env::var(format!("CC_{}", target.replace('-', "_")))
+                .or_else(|_| env::var(format!("CC_{target}")))
+                .or_else(|_| env::var("CC"))
+                .unwrap_or_else(|_| "cc".to_string());
+            let status = Command::new(&cc)
+                .args(["-c", &asm_path, "-o", &format!("{out_dir}/{obj_basename}")])
                 .status()
-                .expect("Failed to run ld to embed SPIR-V");
+                .expect("Failed to run CC to embed SPIR-V");
             assert!(status.success());
         }
     }
