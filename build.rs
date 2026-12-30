@@ -10,31 +10,54 @@ fn main() {
     let shader_out_dir = Path::new(viewer_shaders::OUT_DIR);
     println!("cargo:rustc-env=SHADER_OUT_DIR={}", shader_out_dir.display());
 
+    // Determine target arch from CARGO_CFG_TARGET_ARCH (correct in this context,
+    // unlike build-dependencies which run in host context).
+    let emulation = match env::var("CARGO_CFG_TARGET_ARCH").as_deref() {
+        Ok("x86_64") => "elf_x86_64",
+        Ok("aarch64") => "aarch64linux",
+        Ok("arm") => "armelf_linux_eabi",
+        Ok("riscv64") => "elf64lriscv",
+        Ok(other) => panic!("Unsupported target architecture for SPIR-V embedding: {other}"),
+        Err(e) => panic!("Missing CARGO_CFG_TARGET_ARCH: {e}"),
+    };
+
+    let out_dir = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR is set by Cargo"));
+    let lib_path = out_dir.join("libviewer_shaders_spv.a");
+    let mut obj_paths = Vec::new();
+
+    let Ok(entries) = fs::read_dir(shader_out_dir) else { return };
     let mut stems: Vec<String> = Vec::new();
-    for entry in fs::read_dir(shader_out_dir)
-        .expect("viewer-shaders OUT_DIR exists (build-dependency built first)")
-        .flatten()
-    {
+    for entry in entries.flatten() {
         if let Some(stem) = entry
             .file_name()
             .to_str()
-            .and_then(|n| n.strip_suffix("_spv.o"))
+            .and_then(|n| n.strip_suffix(".spv"))
         {
             stems.push(stem.to_string());
         }
     }
     stems.sort();
 
-    let out_dir = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR is set by Cargo"));
-    let lib_path = out_dir.join("libviewer_shaders_spv.a");
-    let mut obj_paths = Vec::with_capacity(stems.len());
-    for stem in stems {
-        println!(
-            "cargo:rerun-if-changed={}",
-            shader_out_dir.join(format!("{stem}.iface")).display()
-        );
-        let obj_path = shader_out_dir.join(format!("{stem}_spv.o"));
-        println!("cargo:rerun-if-changed={}", obj_path.display());
+    for stem in &stems {
+        let spv_path = shader_out_dir.join(format!("{stem}.spv"));
+        let obj_path = out_dir.join(format!("{stem}_spv.o"));
+        println!("cargo:rerun-if-changed={}", spv_path.display());
+
+        // Only re-embed if the .spv is newer than the .o
+        let spv_mtime = fs::metadata(&spv_path).ok().and_then(|m| m.modified().ok());
+        let obj_mtime = fs::metadata(&obj_path).ok().and_then(|m| m.modified().ok());
+        let needs_rebuild = match (spv_mtime, obj_mtime) {
+            (Some(s), Some(o)) => s > o,
+            _ => true,
+        };
+        if needs_rebuild {
+            let status = Command::new("ld")
+                .current_dir(&out_dir)
+                .args(["-m", emulation, "-r", "-b", "binary", "-o", &format!("{stem}_spv.o"), spv_path.to_str().unwrap()])
+                .status()
+                .expect("Failed to run ld to embed SPIR-V");
+            assert!(status.success(), "ld failed for {stem}.spv");
+        }
         obj_paths.push(obj_path);
     }
 
