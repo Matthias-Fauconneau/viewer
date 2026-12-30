@@ -1,5 +1,3 @@
-#![feature(slice_from_ptr_range)]
-
 //! Library API for loading glTF/GLB models and rendering them offscreen with Vulkan.
 //!
 //! External crates can load a model once into a [`HeadlessRenderer`] and render
