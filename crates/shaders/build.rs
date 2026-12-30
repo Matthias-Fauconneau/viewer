@@ -77,9 +77,17 @@ fn main() {
         let spv_basename = format!("{stem}.spv");
         let obj_basename = format!("{stem}_spv.o");
         if !spv_unchanged || !Path::new(&format!("{out_dir}/{obj_basename}")).exists() {
+            let emulation = match env::var("CARGO_CFG_TARGET_ARCH").as_deref() {
+                Ok("x86_64") => "elf_x86_64",
+                Ok("aarch64") => "aarch64linux",
+                Ok("arm") => "armelf_linux_eabi",
+                Ok("riscv64") => "elf64lriscv",
+                Ok(other) => panic!("Unsupported target architecture for SPIR-V embedding: {other}"),
+                Err(e) => panic!("Missing CARGO_CFG_TARGET_ARCH: {e}"),
+            };
             let status = Command::new("ld")
                 .current_dir(&out_dir)
-                .args(["-m", "elf_x86_64", "-r", "-b", "binary", "-o", &obj_basename, &spv_basename])
+                .args(["-m", emulation, "-r", "-b", "binary", "-o", &obj_basename, &spv_basename])
                 .status()
                 .expect("Failed to run ld to embed SPIR-V");
             assert!(status.success());
