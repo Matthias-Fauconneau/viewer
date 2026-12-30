@@ -4,7 +4,7 @@ use std::f32::consts::FRAC_PI_2;
 
 use glam::{EulerRot, Quat, Vec2, Vec3};
 
-use viewer::{
+use crate::{
     camera::{self, Projection, ScalingMode, Transform, Zoom},
     cli::{CliOptions, RenderMode, ViewControl},
     model::ModelBounds,
@@ -293,7 +293,7 @@ mod tests {
     use std::f32::consts::FRAC_PI_4;
 
     use super::*;
-    use viewer::cli::{ModelPath, RenderSize, ViewAngle};
+    use crate::cli::{ModelPath, RenderSize, ViewAngle};
 
     fn test_options() -> CliOptions {
         CliOptions {

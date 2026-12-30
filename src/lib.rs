@@ -22,6 +22,7 @@
 
 pub mod camera;
 pub mod cli;
+pub mod controls;
 pub mod lighting;
 pub mod metadata;
 pub mod model;
@@ -30,10 +31,12 @@ pub mod renderer;
 pub mod texture_ext;
 pub mod usd;
 pub mod uv_grid;
+pub mod widget;
 
 pub use cli::{
     JointPose, LightAngle, Msaa, RenderMode, RenderPass, RenderSize, ViewAngle,
 };
+pub use controls::ViewerState;
 pub use model::{LoadOptions, LoadedModel, ModelBounds, load_model};
 pub use render::{
     CaptureFormat, CapturedImage, HeadlessRenderer, RenderOptions, RenderOutput, SaveJob,
@@ -41,3 +44,4 @@ pub use render::{
     trim_image,
 };
 pub use renderer::{LineVertex, MeshVertex, VulkanRenderer, create_headless_context};
+pub use widget::ViewerWidget;
