@@ -52,8 +52,8 @@ fn main() {
         };
         if needs_rebuild {
             let status = Command::new("ld")
-                .current_dir(&out_dir)
-                .args(["-m", emulation, "-r", "-b", "binary", "-o", &format!("{stem}_spv.o"), &format!("{stem}.spv")])
+                .current_dir(shader_out_dir)
+                .args(["-m", emulation, "-r", "-b", "binary", "-o", obj_path.to_str().unwrap(), &format!("{stem}.spv")])
                 .status()
                 .expect("Failed to run ld to embed SPIR-V");
             assert!(status.success(), "ld failed for {stem}.spv");
