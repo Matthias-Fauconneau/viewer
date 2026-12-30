@@ -85,7 +85,7 @@ macro_rules! shader {
                 }
                 unsafe {
                     let words: Vec<u32> = bytemuck::allocation::pod_collect_to_vec(
-                        std::slice::from_ptr_range(&START..&END),
+                        std::slice::from_raw_parts(START.as_ptr(), END.as_ptr().offset_from(START.as_ptr()) as usize),
                     );
                     ShaderModule::new(device, &vulkano::shader::ShaderModuleCreateInfo::new(&words))
                 }
