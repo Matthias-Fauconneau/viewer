@@ -30,7 +30,7 @@ serde_json = '*'
 ulam = { path = '..', default-features = false, features = ['scene'], optional = true }
 vulkano = { git = 'https://github.com/vulkano-rs/vulkano', default-features = false, features = ['macros'] }
 ui = { git = 'https://github.com/Matthias-Fauconneau/ui', branch = 'stable-fix' }
-vulkano-spirv = { git = 'https://github.com/Matthias-Fauconneau/vulkano-spirv', branch = 'stable-fix' }
+vulkano-spirv = { git = 'https://github.com/Matthias-Fauconneau/vulkano-spirv' }
 zstd = '*'
 
 [build-dependencies]
