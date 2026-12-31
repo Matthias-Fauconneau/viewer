@@ -25,6 +25,7 @@ fn run_worker() -> ExitCode {
     let stdout = std::io::stdout();
     let mut out = stdout.lock();
     let mut renderer: Option<viewer::render::HeadlessRenderer> = None;
+    let mut last_model_path: Option<PathBuf> = None;
 
     for line in stdin.lock().lines() {
         let line = match line {
@@ -64,14 +65,16 @@ fn run_worker() -> ExitCode {
                 let model_path = PathBuf::from(&options.model.dir).join(&options.model.file);
                 let load_options = LoadOptions::from(&options);
                 if let Some(ref mut hr) = renderer {
-                    if count == 0 {
+                    if last_model_path.as_ref() != Some(&model_path) {
                         hr.reload(&model_path, &load_options)?;
+                        last_model_path = Some(model_path.clone());
                     }
                 } else {
                     renderer = Some(viewer::render::HeadlessRenderer::load(
                         &model_path,
                         &load_options,
                     )?);
+                    last_model_path = Some(model_path.clone());
                 }
                 if let Some(ref mut hr) = renderer {
                     viewer::render::run_headless_on(hr, &options)?;

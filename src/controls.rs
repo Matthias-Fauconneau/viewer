@@ -303,6 +303,7 @@ mod tests {
             },
             outputs: Vec::new(),
             overwrite: false,
+            background: None,
             size: RenderSize::default(),
             view: ViewAngle::default(),
             light: None,

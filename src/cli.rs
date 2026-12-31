@@ -208,6 +208,7 @@ pub struct CliOptions {
     pub model: ModelPath,
     pub outputs: Vec<PathBuf>,
     pub overwrite: bool,
+    pub background: Option<[u8; 3]>,
     pub size: RenderSize,
     pub view: ViewAngle,
     pub light: Option<LightAngle>,
@@ -395,9 +396,13 @@ struct CliArgs {
     #[arg(long, requires = "outputs")]
     headless: bool,
 
-    /// Accepted for compatibility (saved renders always use a transparent background).
+    /// Accepted for compatibility (saved renders use a transparent background unless --background is set).
     #[arg(long)]
     transparent: bool,
+
+    /// Composite saved renders onto a solid opaque background color (#RRGGBB, #RGB, white, black, gray, or transparent).
+    #[arg(long, value_name = "COLOR", value_parser = parse_background)]
+    background: Option<BackgroundColor>,
 
     /// Explicit view scale (accepts math expressions like 1/6); disables auto-fit.
     #[arg(long, allow_hyphen_values = true, value_parser = parse_scale)]
@@ -531,6 +536,10 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<CliOptions, Cli
         model,
         outputs: parsed.outputs,
         overwrite: parsed.overwrite,
+        background: parsed.background.and_then(|bg| match bg {
+            BackgroundColor::Transparent => None,
+            BackgroundColor::Solid(rgb) => Some(rgb),
+        }),
         size: parsed.size.unwrap_or_default(),
         view: views[0].angle,
         light: lights[0].angle,
@@ -671,6 +680,44 @@ fn resolve_output_path(
     match template.parent() {
         Some(parent) if !parent.as_os_str().is_empty() => parent.join(file_name),
         _ => PathBuf::from(file_name),
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum BackgroundColor {
+    Transparent,
+    Solid([u8; 3]),
+}
+
+fn parse_background(raw: &str) -> Result<BackgroundColor, String> {
+    let trimmed = raw.trim();
+    match trimmed.to_ascii_lowercase().as_str() {
+        "transparent" | "none" => return Ok(BackgroundColor::Transparent),
+        "white" => return Ok(BackgroundColor::Solid([255, 255, 255])),
+        "black" => return Ok(BackgroundColor::Solid([0, 0, 0])),
+        "gray" | "grey" => return Ok(BackgroundColor::Solid([128, 128, 128])),
+        _ => {}
+    }
+    let hex = trimmed.strip_prefix('#').unwrap_or(trimmed);
+    match hex.len() {
+        3 => {
+            let expand = |idx: usize| -> Result<u8, String> {
+                let digit = u8::from_str_radix(&hex[idx..idx + 1], 16)
+                    .map_err(|_| format!("invalid background color '{raw}'"))?;
+                Ok(digit * 17)
+            };
+            Ok(BackgroundColor::Solid([expand(0)?, expand(1)?, expand(2)?]))
+        }
+        6 => {
+            let byte = |idx: usize| -> Result<u8, String> {
+                u8::from_str_radix(&hex[idx..idx + 2], 16)
+                    .map_err(|_| format!("invalid background color '{raw}'"))
+            };
+            Ok(BackgroundColor::Solid([byte(0)?, byte(2)?, byte(4)?]))
+        }
+        _ => Err(format!(
+            "invalid background color '{raw}' (expected #RRGGBB, #RGB, white, black, gray, or transparent)"
+        )),
     }
 }
 

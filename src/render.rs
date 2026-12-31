@@ -60,6 +60,7 @@ pub struct SaveJob {
     pub overwrite: bool,
     pub mode: RenderMode,
     pub skip_trim: bool,
+    pub background: Option<[u8; 3]>,
 }
 
 /// Per-render camera, lighting, and shading options for [`HeadlessRenderer::render`].
@@ -399,7 +400,11 @@ pub fn run_headless_on(
 
         if options.sheet {
             let mut trimmed = trim_image(&captured);
-            fill_transparent_pixels(&mut trimmed);
+            if let Some(bg) = options.background {
+                composite_background(&mut trimmed, bg);
+            } else {
+                fill_transparent_pixels(&mut trimmed);
+            }
             sheet_images.push(trimmed);
         } else {
             for output in &pass.outputs {
@@ -409,6 +414,7 @@ pub fn run_headless_on(
                     overwrite: options.overwrite,
                     mode: pass.mode,
                     skip_trim: options.no_trim,
+                    background: options.background,
                 })?;
             }
         }
@@ -423,6 +429,7 @@ pub fn run_headless_on(
                 overwrite: options.overwrite,
                 mode: RenderMode::Lit,
                 skip_trim: true,
+                background: options.background,
             })?;
         }
     }
@@ -880,6 +887,32 @@ fn open_output_file(path: &Path, overwrite: bool) -> Result<fs::File, std::io::E
     opts.open(path)
 }
 
+/// Alpha-composites transparent or semi-transparent pixels directly onto an opaque sRGB background.
+pub fn composite_background(image: &mut CapturedImage, rgb: [u8; 3]) {
+    if image.format != CaptureFormat::Rgba8UnormSrgb {
+        return;
+    }
+    let [bg_r, bg_g, bg_b] = rgb;
+    for px in image.data.chunks_exact_mut(4) {
+        let a = px[3] as u32;
+        if a == 255 {
+            continue;
+        }
+        if a == 0 {
+            px[0] = bg_r;
+            px[1] = bg_g;
+            px[2] = bg_b;
+            px[3] = 255;
+        } else {
+            let inv_a = 255 - a;
+            px[0] = ((px[0] as u32 * a + bg_r as u32 * inv_a + 127) / 255) as u8;
+            px[1] = ((px[1] as u32 * a + bg_g as u32 * inv_a + 127) / 255) as u8;
+            px[2] = ((px[2] as u32 * a + bg_b as u32 * inv_a + 127) / 255) as u8;
+            px[3] = 255;
+        }
+    }
+}
+
 pub fn save_pass_output(job: &SaveJob) -> Result<(), Box<dyn std::error::Error>> {
     let mut image = if job.skip_trim {
         job.image.clone()
@@ -888,7 +921,11 @@ pub fn save_pass_output(job: &SaveJob) -> Result<(), Box<dyn std::error::Error>>
     };
     let autolevel_depth = matches!(job.mode, RenderMode::Depth);
     if !autolevel_depth {
-        fill_transparent_pixels(&mut image);
+        if let Some(bg) = job.background {
+            composite_background(&mut image, bg);
+        } else {
+            fill_transparent_pixels(&mut image);
+        }
     }
     save_png(&image, &job.output, job.overwrite, autolevel_depth)?;
     Ok(())
