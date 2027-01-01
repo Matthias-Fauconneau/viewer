@@ -285,6 +285,7 @@ pub struct VulkanRenderer {
     textures: Vec<Arc<ImageView>>,
     primitives: Vec<GpuPrimitive>,
     model_data: LoadedModel,
+    wireframe_line_buffer: Option<(vulkano::buffer::Subbuffer<[LineVertex]>, u32)>,
     msaa_cache: HashMap<(u32, u32, Format, SampleCount), (Arc<ImageView>, Arc<ImageView>)>,
     bloom_cache: HashMap<(u32, u32, Format), Arc<ImageView>>,
     depth_cache: HashMap<(u32, u32, SampleCount), Arc<ImageView>>,
@@ -406,6 +407,7 @@ impl VulkanRenderer {
             textures: Vec::new(),
             primitives: Vec::new(),
             model_data: model.clone(),
+            wireframe_line_buffer: None,
             msaa_cache: HashMap::new(),
             bloom_cache: HashMap::new(),
             depth_cache: HashMap::new(),
@@ -416,8 +418,45 @@ impl VulkanRenderer {
         Ok(renderer)
     }
 
+    pub fn new_immediate(
+        context: &Context,
+        model: LoadedModel,
+    ) -> Result<Self, Box<dyn std::error::Error>> {
+        let mut upload_commands = AutoCommandBufferBuilder::primary(
+            context.command_buffer_allocator.clone(),
+            context.queue.queue_family_index(),
+            CommandBufferUsage::OneTimeSubmit,
+        )?;
+        let renderer = Self::new(context, &mut upload_commands, model)?;
+        let cmd = upload_commands.build()?;
+        sync::now(context.device.clone())
+            .then_execute(context.queue.clone(), cmd)?
+            .then_signal_fence_and_flush()?
+            .wait(None)?;
+        Ok(renderer)
+    }
+
     pub fn model(&self) -> &LoadedModel {
         &self.model_data
+    }
+
+    pub fn upload_model_immediate(
+        &mut self,
+        context: &Context,
+        model: LoadedModel,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let mut upload_commands = AutoCommandBufferBuilder::primary(
+            context.command_buffer_allocator.clone(),
+            context.queue.queue_family_index(),
+            CommandBufferUsage::OneTimeSubmit,
+        )?;
+        self.upload_model(context, &mut upload_commands, model)?;
+        let cmd = upload_commands.build()?;
+        sync::now(context.device.clone())
+            .then_execute(context.queue.clone(), cmd)?
+            .then_signal_fence_and_flush()?
+            .wait(None)?;
+        Ok(())
     }
 
     pub fn upload_model(
@@ -500,6 +539,7 @@ impl VulkanRenderer {
         self.textures = gpu_textures;
         self.primitives = gpu_prims;
         self.model_data = model;
+        self.wireframe_line_buffer = None;
         Ok(())
     }
 
@@ -607,10 +647,14 @@ impl VulkanRenderer {
         };
 
         let use_wireframe = wireframe && self.fill_mode_non_solid;
+        let use_wireframe_fallback = wireframe && !self.fill_mode_non_solid;
 
         // Draw opaque/mask first, then alpha-blended sorted back-to-front (preserving
         // authored inner-to-outer order when centers coincide, e.g. concentric shells).
         for pass_blend in [false, true] {
+            if use_wireframe_fallback {
+                break;
+            }
             let mut order: Vec<usize> = (0..self.primitives.len())
                 .filter(|&prim_idx| {
                     let mat_idx = self.primitives[prim_idx].material_index;
@@ -664,6 +708,73 @@ impl VulkanRenderer {
                     alpha_to_coverage,
                     clip_plane.unwrap_or([0.0; 4]),
                 )?;
+            }
+        }
+
+        // Software wireframe fallback for GPUs without fill_mode_non_solid (e.g. mobile Vulkan).
+        if use_wireframe_fallback {
+            if self.wireframe_line_buffer.is_none() {
+                let mut edges = Vec::new();
+                let color = [0.88, 0.94, 1.0, 0.95];
+                for prim in &self.model_data.primitives {
+                    let xf = prim.transform;
+                    for tri in prim.indices.chunks_exact(3) {
+                        let p0 = xf.transform_point3(Vec3::from_array(prim.positions[tri[0] as usize])).to_array();
+                        let p1 = xf.transform_point3(Vec3::from_array(prim.positions[tri[1] as usize])).to_array();
+                        let p2 = xf.transform_point3(Vec3::from_array(prim.positions[tri[2] as usize])).to_array();
+                        edges.push(LineVertex { position: p0, color });
+                        edges.push(LineVertex { position: p1, color });
+                        edges.push(LineVertex { position: p1, color });
+                        edges.push(LineVertex { position: p2, color });
+                        edges.push(LineVertex { position: p2, color });
+                        edges.push(LineVertex { position: p0, color });
+                    }
+                }
+                let count = edges.len() as u32;
+                if count > 0 {
+                    let vbuf = from_iter(context, BufferUsage::VERTEX_BUFFER, edges)?;
+                    self.wireframe_line_buffer = Some((vbuf, count));
+                }
+            }
+            if let Some((vbuf, count)) = self.wireframe_line_buffer.clone() {
+                let line_pipeline = self.get_or_create_lines_pipeline(
+                    context,
+                    LinesPipelineKey {
+                        format: target_format,
+                        samples,
+                    },
+                )?;
+                let layout = &line_pipeline.layout().set_layouts()[0];
+                let ubo = from_slice(
+                    context,
+                    BufferUsage::UNIFORM_BUFFER,
+                    &[LineUniforms {
+                        view_proj: view_proj.to_cols_array_2d(),
+                    }],
+                )?;
+                let buf_info = DescriptorBufferInfo {
+                    buffer: Some(ubo.buffer()),
+                    offset: ubo.offset(),
+                    range: None,
+                };
+                let set = DescriptorSet::new(
+                    &context.descriptor_set_allocator,
+                    layout,
+                    &[WriteDescriptorSet::buffer(0, &buf_info)],
+                    &[],
+                )?;
+                commands
+                    .bind_pipeline_graphics(line_pipeline.clone())?
+                    .bind_descriptor_sets(
+                        PipelineBindPoint::Graphics,
+                        line_pipeline.layout().clone(),
+                        0,
+                        set,
+                    )?
+                    .bind_vertex_buffers(0, vbuf)?;
+                unsafe {
+                    commands.draw(count, 1, 0, 0)?;
+                }
             }
         }
 

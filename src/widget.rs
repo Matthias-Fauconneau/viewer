@@ -47,6 +47,19 @@ impl ViewerWidget {
         }
     }
 
+    pub fn reset_view(&mut self) {
+        self.state.reset_zoom();
+        if let Some(b) = self.state.bounds {
+            camera::frame_model(
+                &b,
+                &mut self.state.transform,
+                &mut self.state.projection,
+                &mut self.state.zoom,
+                Some(&self.state.options),
+            );
+        }
+    }
+
     fn center_camera_on_selection(&mut self) {
         let bounds = model::bounds_for_selection(
             &self.renderer.model().primitives,
@@ -262,6 +275,13 @@ impl Widget for ViewerWidget {
                         self.state.orbit(delta);
                         need_paint = true;
                     }
+                }
+            }
+            Event::Pinch { scale, .. } => {
+                if *scale > 0.01 && scale.is_finite() {
+                    let lines = (scale.ln() / 1.01_f32.ln()).clamp(-60.0, 60.0);
+                    self.state.zoom_lines(lines);
+                    need_paint = true;
                 }
             }
             Event::Scroll(delta) => {
