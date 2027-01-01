@@ -188,10 +188,10 @@ pub fn load_model(path: &Path, options: &LoadOptions) -> Result<LoadedModel, Str
     }
     #[cfg(target_os = "android")]
     if path.extension().is_some_and(|ext| {
-        matches!(
-            ext.to_ascii_lowercase().as_str(),
-            "usd" | "usda" | "usdc" | "usdz"
-        )
+        ext.eq_ignore_ascii_case("usd")
+            || ext.eq_ignore_ascii_case("usda")
+            || ext.eq_ignore_ascii_case("usdc")
+            || ext.eq_ignore_ascii_case("usdz")
     }) {
         return Err(format!(
             "USD support is disabled on Android: {}",
