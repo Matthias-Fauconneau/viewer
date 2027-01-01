@@ -584,7 +584,9 @@ impl VulkanRenderer {
 
         let target_format = target.format();
         let samples = sample_count_for(msaa);
-        let use_bloom = matches!(mode, RenderMode::Lit);
+        // Skip the extra fullscreen bloom pass for small offscreen thumbnails (<= 256px)
+        // to avoid multi-pass tile-buffer hazards on mobile TBDR GPUs.
+        let use_bloom = matches!(mode, RenderMode::Lit) && (width > 256 || height > 256);
         let scene_target = if use_bloom {
             self.ensure_bloom_target(context, width, height, target_format)?
         } else {
@@ -1261,6 +1263,10 @@ impl VulkanRenderer {
             context.queue.queue_family_index(),
             CommandBufferUsage::OneTimeSubmit,
         )?;
+        // Drop cached transient attachments before synchronous offscreen readback so
+        // mobile TBDR GPUs cannot carry stale tile contents across thumbnail renders.
+        self.depth_cache.clear();
+        self.bloom_cache.clear();
         self.render_to_view(
             context,
             &mut commands,
