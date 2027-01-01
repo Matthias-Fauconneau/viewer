@@ -182,8 +182,21 @@ impl From<&CliOptions> for LoadOptions {
 }
 
 pub fn load_model(path: &Path, options: &LoadOptions) -> Result<LoadedModel, String> {
+    #[cfg(not(target_os = "android"))]
     if crate::usd::is_usd_path(path) {
         return crate::usd::load_usd_model(path, options);
+    }
+    #[cfg(target_os = "android")]
+    if path.extension().is_some_and(|ext| {
+        matches!(
+            ext.to_ascii_lowercase().as_str(),
+            "usd" | "usda" | "usdc" | "usdz"
+        )
+    }) {
+        return Err(format!(
+            "USD support is disabled on Android: {}",
+            path.display()
+        ));
     }
     let mut model = if path
         .extension()
@@ -199,6 +212,30 @@ pub fn load_model(path: &Path, options: &LoadOptions) -> Result<LoadedModel, Str
     Ok(model)
 }
 
+fn transform_ulam_bounds(bounds: &mut crate::metadata::UlamBounds, transform: Mat4) {
+    let corners = [
+        Vec3::new(bounds.min.x, bounds.min.y, bounds.min.z),
+        Vec3::new(bounds.max.x, bounds.min.y, bounds.min.z),
+        Vec3::new(bounds.min.x, bounds.max.y, bounds.min.z),
+        Vec3::new(bounds.max.x, bounds.max.y, bounds.min.z),
+        Vec3::new(bounds.min.x, bounds.min.y, bounds.max.z),
+        Vec3::new(bounds.max.x, bounds.min.y, bounds.max.z),
+        Vec3::new(bounds.min.x, bounds.max.y, bounds.max.z),
+        Vec3::new(bounds.max.x, bounds.max.y, bounds.max.z),
+    ];
+    let mut min = Vec3::splat(f32::INFINITY);
+    let mut max = Vec3::splat(f32::NEG_INFINITY);
+    for corner in corners {
+        let rotated = transform.transform_point3(corner);
+        min = min.min(rotated);
+        max = max.max(rotated);
+    }
+    bounds.min = min;
+    bounds.max = max;
+    bounds.center = transform.transform_point3(bounds.center);
+    bounds.size = max - min;
+}
+
 /// Converts a Y-up (`+Y` up, `+Z` forward) model into the viewer's native Z-up
 /// coordinate frame (`+Z` up, `-Y` forward).
 fn convert_model_y_up_to_z_up(model: &mut LoadedModel) {
@@ -211,6 +248,12 @@ fn convert_model_y_up_to_z_up(model: &mut LoadedModel) {
     }
     if let Some(bounds) = &mut model.bounds {
         bounds.center = y_to_z.transform_point3(bounds.center);
+    }
+    if let Some(metadata) = &mut model.metadata {
+        transform_ulam_bounds(&mut metadata.bounds, y_to_z);
+        for submesh in &mut metadata.submeshes {
+            transform_ulam_bounds(&mut submesh.bounds, y_to_z);
+        }
     }
 }
 
@@ -2078,5 +2121,22 @@ mod tests {
         let err = load_model_from_bytes(path, &glb, &missing_pose).unwrap_err();
         assert!(err.contains("missing_bone"), "{err}");
         assert!(err.contains("joint_a"), "{err}");
+    }
+
+    #[test]
+    fn convert_model_y_up_to_z_up_rotates_metadata_bounds() {
+        let mut bounds = crate::metadata::UlamBounds {
+            min: Vec3::new(-1.0, 0.0, 0.0),
+            max: Vec3::new(1.0, 2.0, 3.0),
+            center: Vec3::new(0.0, 1.0, 1.5),
+            size: Vec3::new(2.0, 2.0, 3.0),
+        };
+        let y_to_z = Mat4::from_rotation_x(std::f32::consts::FRAC_PI_2);
+        transform_ulam_bounds(&mut bounds, y_to_z);
+        // +X -> +X, +Y -> +Z, +Z -> -Y
+        assert!((bounds.min - Vec3::new(-1.0, -3.0, 0.0)).length() < 1e-5, "{:?}", bounds.min);
+        assert!((bounds.max - Vec3::new(1.0, 0.0, 2.0)).length() < 1e-5, "{:?}", bounds.max);
+        assert!((bounds.center - Vec3::new(0.0, -1.5, 1.0)).length() < 1e-5, "{:?}", bounds.center);
+        assert!((bounds.size - Vec3::new(2.0, 3.0, 2.0)).length() < 1e-5, "{:?}", bounds.size);
     }
 }

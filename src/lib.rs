@@ -29,6 +29,7 @@ pub mod model;
 pub mod render;
 pub mod renderer;
 pub mod texture_ext;
+#[cfg(not(target_os = "android"))]
 pub mod usd;
 pub mod uv_grid;
 pub mod widget;

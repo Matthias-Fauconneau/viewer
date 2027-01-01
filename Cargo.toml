@@ -23,8 +23,6 @@ image = { version = '*', default-features = false, features = ['png', 'jpeg', 'w
 ktx2 = '*'
 basis-universal = '*'
 notify = '*'
-openusd = '0.9'
-openusd-schemas = { version = '0.9', features = ['geom'] }
 percent-encoding = '*'
 serde_json = '*'
 ulam = { path = '..', default-features = false, features = ['scene'], optional = true }
@@ -32,6 +30,10 @@ vulkano = { git = 'https://github.com/vulkano-rs/vulkano', default-features = fa
 ui = { git = 'https://github.com/Matthias-Fauconneau/ui' }
 vulkano-spirv = { git = 'https://github.com/Matthias-Fauconneau/vulkano-spirv' }
 zstd = '*'
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+openusd = '0.9'
+openusd-schemas = { version = '0.9', features = ['geom'] }
 
 [build-dependencies]
 viewer-shaders = { path = 'crates/shaders' }
